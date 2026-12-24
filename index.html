@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心理年龄测评 · 你的心几岁？</title>
+<style>
+  :root{
+    --accent:#6b7cff;
+    --accent2:#a76bff;
+    --ink:#242a3a;
+    --muted:#7b8398;
+    --line:#e8ebf2;
+  }
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px 16px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(900px 500px at 12% 8%, #e5ebff 0%, transparent 60%),
+      radial-gradient(800px 500px at 88% 92%, #f4e6ff 0%, transparent 62%),
+      linear-gradient(160deg,#f7f9ff 0%,#f2f4fb 100%);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .card{
+    width:min(600px,100%);
+    background:#fff;
+    border-radius:24px;
+    padding:36px 32px;
+    box-shadow:0 22px 60px rgba(70,80,130,.13), 0 2px 8px rgba(70,80,130,.06);
+  }
+  .eyebrow{
+    font-size:12px;font-weight:700;letter-spacing:2px;
+    color:var(--accent);margin-bottom:12px;
+  }
+  h1{
+    font-size:26px;line-height:1.35;margin:0 0 12px;
+    font-weight:750;letter-spacing:-.5px;
+  }
+  .lead{color:var(--muted);font-size:15px;line-height:1.75;margin:0 0 26px;}
+  .age-input-wrap{display:flex;gap:10px;align-items:center;}
+  input[type=number]{
+    flex:1;padding:15px 16px;border-radius:14px;
+    border:1.5px solid var(--line);font-size:16px;outline:none;
+    font-family:inherit;background:#fbfcff;color:var(--ink);
+    transition:.18s;
+  }
+  input[type=number]:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 4px rgba(107,124,255,.1);}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .error{color:#e5484d;font-size:13px;margin:10px 0 0;min-height:18px;}
+  .btn-primary{
+    width:100%;padding:15px;border:none;border-radius:14px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;font-size:16px;font-weight:650;cursor:pointer;
+    box-shadow:0 10px 24px rgba(107,124,255,.32);
+    transition:.18s;font-family:inherit;margin-top:6px;
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(107,124,255,.42);}
+  .btn-primary:active{transform:translateY(0);}
+  .footer-note{
+    font-size:12.5px;color:#a0a7b8;text-align:center;
+    margin-top:20px;line-height:1.65;
+  }
+
+  .quiz-top{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px;}
+  .progress{height:6px;background:#eef0f6;border-radius:99px;overflow:hidden;}
+  .progress-fill{
+    height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .35s cubic-bezier(.4,0,.2,1);
+  }
+  .question{
+    font-size:19px;line-height:1.55;margin:22px 0 20px;
+    font-weight:650;letter-spacing:-.2px;
+  }
+  .option{
+    width:100%;text-align:left;padding:15px 18px;margin-bottom:11px;
+    border:1.5px solid var(--line);background:#fbfcff;
+    border-radius:14px;font-size:15px;color:var(--ink);
+    cursor:pointer;transition:.16s;font-family:inherit;line-height:1.5;
+  }
+  .option:hover:not(.disabled){
+    border-color:var(--accent);background:#f5f7ff;
+    transform:translateX(4px);
+  }
+  .option.disabled{cursor:default;opacity:.5;}
+  .option.selected{
+    opacity:1;border-color:var(--accent);
+    background:linear-gradient(135deg,#eef0ff,#f7edff);
+    box-shadow:0 6px 16px rgba(107,124,255,.2);
+  }
+
+  .result-head{margin-bottom:22px;}
+  .result-head h2{font-size:22px;margin:0;line-height:1.4;font-weight:750;letter-spacing:-.3px;}
+  .ages{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+  .age-box{
+    flex:1;background:#f7f8fd;border-radius:18px;
+    padding:18px 12px;text-align:center;
+  }
+  .age-box.accent{background:linear-gradient(135deg,#eef0ff,#f7ecff);}
+  .age-label{font-size:12px;color:var(--muted);margin-bottom:8px;letter-spacing:.6px;}
+  .age-num{font-size:38px;font-weight:750;line-height:1.05;letter-spacing:-1px;}
+  .age-num small{font-size:14px;font-weight:500;color:var(--muted);margin-left:3px;letter-spacing:0;}
+  .age-vs{color:#c3c9d8;font-size:13px;font-weight:700;}
+  .diff-badge{
+    display:inline-block;padding:9px 18px;border-radius:99px;
+    font-size:14px;font-weight:650;margin-bottom:22px;
+  }
+  .diff-badge.old,.diff-badge.older{background:#f3ecff;color:#8b5cf6;}
+  .diff-badge.young,.diff-badge.younger{background:#e9f9f1;color:#0ea371;}
+  .diff-badge.balance{background:#eaf1ff;color:#4b7bec;}
+
+  .meter{margin-bottom:26px;}
+  .meter-label{
+    display:flex;justify-content:space-between;
+    font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px;
+  }
+  .meter-bar{height:8px;background:#eef0f6;border-radius:99px;overflow:hidden;}
+  .meter-fill{
+    height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .9s cubic-bezier(.4,0,.2,1);
+  }
+  .section{margin-bottom:22px;}
+  .section h3{
+    font-size:13px;font-weight:700;letter-spacing:1.2px;
+    color:var(--accent);margin:0 0 10px;
+  }
+  .section p{
+    font-size:15px;line-height:1.85;color:#3a4157;
+    margin:0;text-align:justify;
+  }
+  @media (max-width:480px){
+    .card{padding:28px 20px;border-radius:20px;}
+    h1{font-size:22px;}
+    .age-num{font-size:32px;}
+    .question{font-size:17px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="card" id="screen-start">
+  <div class="eyebrow">心理年龄测评</div>
+  <h1>你的身体几岁，<br>你的心几岁？</h1>
+  <p class="lead">
+    10 个问题，测出你的心理年龄，并与实际年龄做一次对照。
+    请凭第一直觉作答，不要反复斟酌。
+  </p >
+  <div class="age-input-wrap">
+    <input type="number" id="age-input" placeholder="请输入你的实际年龄" min="6" max="100" inputmode="numeric">
+  </div>
+  <p class="error" id="age-error"></p >
+  <button class="btn-primary" id="btn-start">开始测评</button>
+  <div class="footer-note">ℹ️ 本测评每个浏览器仅可进行一次，结果将保存在本机。</div>
+</div>
+
+<div class="card" id="screen-quiz" hidden>
+  <div class="quiz-top"><span id="quiz-step">第 1 / 10 题</span></div>
+  <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+  <h2 class="question" id="question-text"></h2>
+  <div id="options"></div>
+</div>
+
+<div class="card" id="screen-result" hidden>
+  <div class="result-head">
+    <div class="eyebrow">测评结果</div>
+    <h2 id="res-headline"></h2>
+  </div>
+
+  <div class="ages">
+    <div class="age-box">
+      <div class="age-label">实际年龄</div>
+      <div class="age-num"><span id="res-actual">--</span><small>岁</small></div>
+    </div>
+    <div class="age-vs">VS</div>
+    <div class="age-box accent">
+      <div class="age-label">心理年龄</div>
+      <div class="age-num"><span id="res-mental">--</span><small>岁</small></div>
+    </div>
+  </div>
+
+  <div class="diff-badge balance" id="res-diff"></div>
+
+  <div class="meter">
+    <div class="meter-label"><span>成熟度得分</span><span id="res-sc
