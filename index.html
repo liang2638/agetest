@@ -98,6 +98,14 @@
     box-shadow:0 6px 16px rgba(107,124,255,.2);
   }
 
+  .btn-back{
+    margin-top:4px;padding:12px 18px;border:1.5px solid var(--line);
+    background:#fff;border-radius:14px;font-size:14px;color:var(--muted);
+    cursor:pointer;font-family:inherit;transition:.16s;
+  }
+  .btn-back:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  .btn-back:disabled{opacity:.35;cursor:not-allowed;}
+
   .result-head{margin-bottom:22px;}
   .result-head h2{font-size:22px;margin:0;line-height:1.4;font-weight:750;letter-spacing:-.3px;}
   .ages{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
@@ -154,11 +162,11 @@
   <p class="lead">
     10 个问题，测出你的心理年龄，并与实际年龄做一次对照。
     请凭第一直觉作答，不要反复斟酌。
-  </p >
+  </p>
   <div class="age-input-wrap">
     <input type="number" id="age-input" placeholder="请输入你的实际年龄" min="6" max="100" inputmode="numeric">
   </div>
-  <p class="error" id="age-error"></p >
+  <p class="error" id="age-error"></p>
   <button class="btn-primary" id="btn-start">开始测评</button>
   <div class="footer-note">ℹ️ 本测评每个浏览器仅可进行一次，结果将保存在本机。</div>
 </div>
@@ -168,6 +176,7 @@
   <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
   <h2 class="question" id="question-text"></h2>
   <div id="options"></div>
+  <button class="btn-back" id="btn-back" type="button" disabled>← 上一题</button>
 </div>
 
 <div class="card" id="screen-result" hidden>
@@ -191,4 +200,365 @@
   <div class="diff-badge balance" id="res-diff"></div>
 
   <div class="meter">
-    <div class="meter-label"><span>成熟度得分</span><span id="res-sc
+    <div class="meter-label"><span>成熟度得分</span><span id="res-score">--</span></div>
+    <div class="meter-bar"><div class="meter-fill" id="res-meter"></div></div>
+  </div>
+
+  <div class="section">
+    <h3>结果解析</h3>
+    <p id="res-desc"></p>
+  </div>
+
+  <div class="section">
+    <h3>给你的建议</h3>
+    <p id="res-advice"></p>
+  </div>
+
+  <div class="footer-note">本测评每个浏览器仅可进行一次，结果已保存在本机。<br>如需重新测试，请清除该页面的浏览器数据。</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'psych_age_result_v1';
+
+  var QUESTIONS = [
+    {
+      q: '周末突然空出一整天，你最可能怎么过？',
+      options: [
+        { t: '提前规划好，去做一件一直想做的事', v: 2 },
+        { t: '睡到自然醒，然后刷手机、追剧', v: 0 },
+        { t: '在家整理房间、处理琐事，把生活理顺', v: 3 },
+        { t: '约朋友出去玩，临时决定去哪', v: 1 }
+      ]
+    },
+    {
+      q: '遇到一件让你不爽的事，你通常：',
+      options: [
+        { t: '心里憋着，回头越想越气', v: 1 },
+        { t: '先想「这件事三年后还重要吗」，再决定要不要在意', v: 3 },
+        { t: '当场就炸，先发泄再说', v: 0 },
+        { t: '冷静下来，想想怎么解决', v: 2 }
+      ]
+    },
+    {
+      q: '关于钱，你的态度更接近：',
+      options: [
+        { t: '有明确的储蓄/投资规划，能等很久', v: 3 },
+        { t: '想买就买，喜欢最重要', v: 0 },
+        { t: '会看余额，但经常月光', v: 1 },
+        { t: '有计划地存一部分，剩下的用来享受', v: 2 }
+      ]
+    },
+    {
+      q: '和朋友闹了矛盾，你会：',
+      options: [
+        { t: '找机会直接沟通，把话说清楚', v: 2 },
+        { t: '谁也不理，等对方先道歉', v: 0 },
+        { t: '先反省自己有没有问题，再决定要不要联系', v: 3 },
+        { t: '找别人吐槽，心里默默记一笔', v: 1 }
+      ]
+    },
+    {
+      q: '你眼中「理想的生活」更像：',
+      options: [
+        { t: '有稳定的节奏和掌控感', v: 2 },
+        { t: '每天都热闹、有新鲜感', v: 0 },
+        { t: '内心平静，能做自己认为有价值的事', v: 3 },
+        { t: '有几个真正陪伴的人就好', v: 1 }
+      ]
+    },
+    {
+      q: '面对一个新事物（新 App、新玩法、新观念），你：',
+      options: [
+        { t: '看看别人怎么用，跟着学', v: 1 },
+        { t: '先判断它对我有没有长期价值', v: 3 },
+        { t: '立刻想试试，玩起来再说', v: 0 },
+        { t: '了解清楚之后，再决定要不要用', v: 2 }
+      ]
+    },
+    {
+      q: '有人批评你，你的第一反应是：',
+      options: [
+        { t: '感谢对方，认真想想他为什么会这么说', v: 3 },
+        { t: '不服气，想反驳', v: 0 },
+        { t: '听听有没有道理，有用的收下', v: 2 },
+        { t: '表面接受，心里不太舒服', v: 1 }
+      ]
+    },
+    {
+      q: '关于「规划」，你更接近哪一种？',
+      options: [
+        { t: '有想法，但经常不执行', v: 1 },
+        { t: '计划赶不上变化，想那么多干嘛', v: 0 },
+        { t: '有长期目标，并把它分解成具体行动', v: 3 },
+        { t: '会做短期计划，并努力完成', v: 2 }
+      ]
+    },
+    {
+      q: '你觉得「长大」意味着什么？',
+      options: [
+        { t: '可以不用被人管', v: 1 },
+        { t: '学会接受遗憾，也学会放过自己', v: 3 },
+        { t: '可以做任何想做的事', v: 0 },
+        { t: '承担责任，同时照顾好自己', v: 2 }
+      ]
+    },
+    {
+      q: '深夜独处时，你脑子里想得最多的是：',
+      options: [
+        { t: '最近发生的开心或不开心的事', v: 1 },
+        { t: '自己在过一种什么样的生活、未来几年想成为谁', v: 3 },
+        { t: '明天吃什么、最近追的剧', v: 0 },
+        { t: '明天要做的事、近期安排', v: 2 }
+      ]
+    }
+  ];
+
+  var state = { actualAge: null, index: 0, answers: [], locked: false };
+
+  function $(id) { return document.getElementById(id); }
+
+  function saveResult(data) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function loadResult() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (typeof obj.actualAge !== 'number' || typeof obj.mentalAge !== 'number') return null;
+      return obj;
+    } catch (e) { return null; }
+  }
+
+  function showScreen(name) {
+    var cards = document.querySelectorAll('.card');
+    for (var i = 0; i < cards.length; i++) cards[i].hidden = true;
+    $('screen-' + name).hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function startQuiz() {
+    var raw = $('age-input').value.trim();
+    var v = Number(raw);
+    if (!raw || !isFinite(v) || v < 6 || v > 100 || Math.floor(v) !== v) {
+      $('age-error').textContent = '请输入 6 ~ 100 之间的整数年龄';
+      $('age-input').focus();
+      return;
+    }
+    $('age-error').textContent = '';
+    state.actualAge = v;
+    state.index = 0;
+    state.answers = [];
+    for (var i = 0; i < QUESTIONS.length; i++) state.answers.push(undefined);
+    state.locked = false;
+    showScreen('quiz');
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    var q = QUESTIONS[state.index];
+    $('quiz-step').textContent = '第 ' + (state.index + 1) + ' / ' + QUESTIONS.length + ' 题';
+
+    var answeredCount = 0;
+    for (var j = 0; j < state.answers.length; j++) {
+      if (state.answers[j] !== undefined) answeredCount++;
+    }
+    $('progress-fill').style.width = (answeredCount / QUESTIONS.length * 100) + '%';
+
+    $('question-text').textContent = q.q;
+
+    var box = $('options');
+    box.innerHTML = '';
+    var selectedIndex = state.answers[state.index];
+    q.options.forEach(function (opt, i) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option';
+      if (selectedIndex === i) btn.classList.add('selected');
+      btn.textContent = opt.t;
+      btn.addEventListener('click', function () { selectOption(i, btn); });
+      box.appendChild(btn);
+    });
+
+    $('btn-back').disabled = (state.index === 0);
+  }
+
+  function goNext() {
+    state.index++;
+    if (state.index >= QUESTIONS.length) {
+      finish();
+    } else {
+      renderQuestion();
+    }
+  }
+
+  function selectOption(i, btn) {
+    if (state.locked) return;
+    var qIndex = state.index;
+    var prev = state.answers[qIndex];
+
+    if (prev === i) {
+      goNext();
+      return;
+    }
+
+    state.locked = true;
+    state.answers[qIndex] = i;
+
+    var all = document.querySelectorAll('.option');
+    for (var k = 0; k < all.length; k++) {
+      all[k].classList.add('disabled');
+      all[k].classList.remove('selected');
+    }
+    btn.classList.add('selected');
+    $('btn-back').disabled = true;
+
+    setTimeout(function () {
+      state.locked = false;
+      goNext();
+    }, 260);
+  }
+
+  function finish() {
+    var total = 0;
+    for (var q = 0; q < QUESTIONS.length; q++) {
+      var idx = state.answers[q];
+      if (idx !== undefined) {
+        total += QUESTIONS[q].options[idx].v;
+      }
+    }
+    var mentalAge = Math.round(14 + total * 1.4);
+
+    var data = {
+      actualAge: state.actualAge,
+      mentalAge: mentalAge,
+      total: total,
+      date: Date.now()
+    };
+
+    saveResult(data);
+    renderResult(data);
+    showScreen('result');
+  }
+
+  function buildAnalysis(actualAge, mentalAge) {
+    var diff = mentalAge - actualAge;
+    var r = {};
+
+    if (diff >= 12) {
+      r.headline = '老灵魂：你的心理年龄远高于实际年龄';
+      r.desc = '你今年 ' + actualAge + ' 岁，心理年龄却已经 ' + mentalAge +
+        ' 岁左右。你比同龄人更早开始思考「意义」「以后」「值不值得」这类问题。' +
+        '当别人还困在眼前的情绪里时，你已经能拉出一条更长的时间线去看待它。' +
+        '你大概是朋友圈里那个让人安心的角色——遇事不慌，说话有分寸，懂得体谅别人的难处。' +
+        '这份成熟让你少走了很多弯路，但也可能让你比同龄人更累一些。';
+      r.advice = '成熟是能力，不是义务。别把「我必须懂事」当成默认设定，' +
+        '偶尔任性一次、幼稚一次，不会让你变差，反而会让你的心更松一点。' +
+        '也记得，有些事不必一个人扛。';
+    } else if (diff >= 5) {
+      r.headline = '心理年龄偏成熟';
+      r.desc = '你今年 ' + actualAge + ' 岁，心理年龄约 ' + mentalAge +
+        ' 岁。你的心态比实际年龄大上几岁：做事有分寸，情绪比较稳，' +
+        '很少做让自己事后后悔的决定。你习惯先想清楚再行动，' +
+        '别人可能觉得你「想太多」，但这其实是你保护自己的方式。';
+      r.advice = '保持这份沉稳，同时也别怕试错。' +
+        '有些答案只能在「做过之后」才找得到，不必每一件事都想透了才开始。' +
+        '给自己留一点「先试试看」的空间。';
+    } else if (diff >= -4) {
+      r.headline = '心理年龄与实际年龄基本同步';
+      r.desc = '你今年 ' + actualAge + ' 岁，心理年龄约 ' + mentalAge +
+        ' 岁，两者基本吻合。这是一种很舒服的状态：你既有这个年纪该有的活力，' +
+        '也具备与之匹配的判断力。该玩的时候能尽兴，该认真的时候能收得住，' +
+        '不需要刻意装成熟，也不至于被情绪牵着走。';
+      r.advice = '保持现在的节奏就好。' +
+        '可以多留意那些让你觉得「有点难、但想试试」的事情——' +
+        '那是你继续往前走的方向。';
+    } else if (diff >= -11) {
+      r.headline = '心理年龄比实际年龄年轻';
+      r.desc = '你今年 ' + actualAge + ' 岁，心理年龄大约 ' + mentalAge +
+        ' 岁。你身上有种不服老、也不服「这个年纪该有的样子」的劲儿——' +
+        '好奇心强，情绪来得快去得也快，不太喜欢被规则和安排框住。' +
+        '在别人眼里，你比同龄人更有活力，也更容易和人打成一片。';
+      r.advice = '保持这份轻盈，同时可以给自己加一点点「长期计划」。' +
+        '不是要你变沉重，而是让这份年轻有更长的续航——' +
+        '在钱、健康、承诺这三件事上多留一手，其余的尽管随心。';
+    } else {
+      r.headline = '童心未泯：心理年龄远小于实际年龄';
+      r.desc = '你今年 ' + actualAge + ' 岁，但心理年龄只有 ' + mentalAge +
+        ' 岁左右。你心里住着一个不太愿意长大的孩子：对新鲜事依然好奇，' +
+        '开心和难过都很直接，讨厌被安排、被说教。年龄在你身上更像一个数字，' +
+        '而不是一份说明书。这种「不被年龄定义」的状态，很多人求而不得。';
+      r.advice = '这份天真很珍贵，值得好好保护。' +
+        '同时建议在金钱、承诺和健康这三件事上，多给自己一点「大人的保障」——' +
+        '有了这层底，你才更可以放心地做一个小孩。';
+    }
+
+    return r;
+  }
+
+  function renderResult(data) {
+    var actualAge = data.actualAge;
+    var mentalAge = data.mentalAge;
+    var total = typeof data.total === 'number' ? data.total : Math.round((mentalAge - 14) / 1.4);
+    var diff = mentalAge - actualAge;
+
+    var a = buildAnalysis(actualAge, mentalAge);
+
+    $('res-headline').textContent = a.headline;
+    $('res-actual').textContent = actualAge;
+    $('res-mental').textContent = mentalAge;
+    $('res-desc').textContent = a.desc;
+    $('res-advice').textContent = a.advice;
+    $('res-score').textContent = total + ' / 30';
+
+    var pct = Math.max(0, Math.min(100, Math.round(total / 30 * 100)));
+    var meter = $('res-meter');
+    meter.style.width = '0%';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { meter.style.width = pct + '%'; });
+    });
+
+    var badge = $('res-diff');
+    var text, cls;
+    if (diff === 0) {
+      text = '心理年龄与实际年龄完全一致';
+      cls = 'balance';
+    } else if (diff > 0) {
+      text = '心理年龄比实际年龄大 ' + diff + ' 岁';
+      cls = diff >= 12 ? 'old' : 'older';
+    } else {
+      text = '心理年龄比实际年龄小 ' + (-diff) + ' 岁';
+      cls = (-diff) >= 12 ? 'young' : 'younger';
+    }
+    badge.textContent = text;
+    badge.className = 'diff-badge ' + cls;
+  }
+
+  $('btn-start').addEventListener('click', startQuiz);
+  $('age-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') startQuiz();
+  });
+
+  $('btn-back').addEventListener('click', function () {
+    if (state.locked) return;
+    if (state.index > 0) {
+      state.index--;
+      renderQuestion();
+    }
+  });
+
+  var saved = loadResult();
+  if (saved) {
+    renderResult(saved);
+    showScreen('result');
+  } else {
+    showScreen('start');
+  }
+})();
+</script>
+</body>
+</html>
